@@ -20,7 +20,7 @@ Open `notebooks/run_colab.ipynb` in Colab and run from the top. First copy `mel_
 | Steps 3 and 4 | Matched pairs, then two trainings | about 3 hours each |
 | Results | Scores, comparisons, listening test | under an hour (estimate) |
 
-Training times assume about 2.9 steps per second, the speed of the team's last run. Four trainings will not fit in one free Colab session. After a disconnect, run from the top: data and features are rebuilt (too big for Drive), training resumes from its last saved step.
+Training times assume about 2.9 steps per second, the speed of the team's last run. Four trainings will not fit in one free Colab session. After a disconnect, run from the top: finished trainings and scores are skipped, an unfinished training resumes from its last saved step, and the data and features it still needs are rebuilt (too big for Drive). Building features and matched pairs may itself take hours; this has not been timed yet.
 
 Results are in `MyDrive/vogan_run/eval/`. A difference counts only when `compare` says "clear difference".
 

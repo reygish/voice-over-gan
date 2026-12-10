@@ -36,6 +36,9 @@ class WhisperTranscriber:
 
     @torch.no_grad()
     def transcribe(self, wave: Waveform, language: str) -> str:
-        inputs = self.processor(wave.resample(16000).samples, sampling_rate=16000, return_tensors="pt")
+        # The feature extractor directly: processor signatures differ between transformers versions.
+        inputs = self.processor.feature_extractor(
+            wave.resample(16000).samples, sampling_rate=16000, return_tensors="pt"
+        )
         ids = self.model.generate(inputs.input_features.to(self.device), language=language, task="transcribe")
         return self.processor.batch_decode(ids, skip_special_tokens=True)[0]

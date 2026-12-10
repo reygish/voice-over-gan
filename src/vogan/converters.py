@@ -1,11 +1,9 @@
 """Every system that is compared: ours, the team's current model, and the reference points."""
 
-import tempfile
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-import soundfile as sf
 import torch
 
 from vogan.audio import Waveform
@@ -122,11 +120,11 @@ class KnnVcConverter:
         )
 
     def convert(self, source: Waveform, reference: Waveform) -> Waveform:
-        with tempfile.TemporaryDirectory() as folder:
-            paths = {name: str(Path(folder) / f"{name}.wav") for name in ("source", "reference")}
-            for name, wave in (("source", source), ("reference", reference)):
-                sf.write(paths[name], wave.resample(16000).samples, 16000)
-            query = self.model.get_features(paths["source"])
-            matching = self.model.get_matching_set([paths["reference"]])
-            out = self.model.match(query, matching, topk=4)
+        # Tensors are read as 16 kHz; file paths would go through torchaudio's loader.
+        query_audio, reference_audio = (
+            torch.from_numpy(wave.resample(16000).samples).unsqueeze(0) for wave in (source, reference)
+        )
+        query = self.model.get_features(query_audio)
+        matching = self.model.get_matching_set([reference_audio])
+        out = self.model.match(query, matching, topk=4)
         return Waveform(out.cpu().numpy().astype(np.float32), 16000)

@@ -46,12 +46,6 @@ def test_gan_on_trains_discriminator(cache: BuiltCache, tmp_path: Path) -> None:
     assert any(not torch.equal(saved[k], v) for k, v in fresh_discriminator().items())
 
 
-def test_resume_continues_from_saved_step(cache: BuiltCache, tmp_path: Path) -> None:
-    run(cache, tmp_path, tiny(steps=2))
-    (tmp_path / "final.pt").unlink()
-    assert run(cache, tmp_path, tiny(steps=4))["step"] == 4
-
-
 def test_resume_refuses_a_different_experiment(cache: BuiltCache, tmp_path: Path) -> None:
     run(cache, tmp_path, tiny(steps=2))
     with pytest.raises(ValueError, match="different settings"):

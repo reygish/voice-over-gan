@@ -114,7 +114,20 @@ def prepare_data(args: argparse.Namespace, device: str) -> None:
     print(ensure_corpus(args.data_dir, utt_ids))
 
 
+def _already_trained(args: argparse.Namespace) -> bool:
+    """True when every training that needs this cache has finished, so it need not be rebuilt."""
+    steps = args.unless_trained or []
+    done = bool(steps) and all((_model_path(args, s, args.content) / "final.pt").exists() for s in steps)
+    if done:
+        print(f"skipped: {', '.join(steps)} already trained with {args.content}")
+    return done
+
+
 def choose_layer(args: argparse.Namespace, device: str) -> None:
+    chosen = args.run_dir / "layer.txt"
+    if chosen.exists():
+        print(f"chosen layer: {chosen.read_text()} (delete {chosen} to choose again)")
+        return
     tts = make_tts("en", args.data_dir, device)
     layer = pick_layer(args.layers, _splits(args)["val"], _corpus(args), tts, device, make_content)
     args.run_dir.mkdir(parents=True, exist_ok=True)
@@ -123,14 +136,17 @@ def choose_layer(args: argparse.Namespace, device: str) -> None:
 
 
 def cache(args: argparse.Namespace, device: str) -> None:
-    utt_ids = [u for u in _splits(args)["train"]]
+    if _already_trained(args):
+        return
     written = build_cache(
-        utt_ids, _corpus(args), args.data_dir / "cache", make_content(args.content, device), make_speaker(device)
+        _splits(args)["train"], _corpus(args), args.data_dir / "cache", make_content(args.content, device), make_speaker(device)
     )
     print(f"cached {written} new utterances")
 
 
 def pairs(args: argparse.Namespace, device: str) -> None:
+    if _already_trained(args):
+        return
     report = build_pairs(
         _splits(args)["train"],
         _corpus(args),
@@ -142,9 +158,12 @@ def pairs(args: argparse.Namespace, device: str) -> None:
 
 
 def preview(args: argparse.Namespace, device: str) -> None:
+    out_dir = args.run_dir / "preview"
+    if (out_dir / f"{args.count}_tts_on_real_timing.wav").exists():
+        print(f"Listen to the pairs in {out_dir}")
+        return
     tts = make_tts("en", args.data_dir, device)
     content, vocoder = make_content(args.content, device), make_vocoder(device)
-    out_dir = args.run_dir / "preview"
     out_dir.mkdir(parents=True, exist_ok=True)
     for number, utt_id in enumerate(_splits(args)["train"][: args.count], start=1):
         real, warped_mel = preview_pair(utt_id, _corpus(args), tts, content)
@@ -181,14 +200,18 @@ def run_training(args: argparse.Namespace, device: str) -> None:
 
 
 def score(args: argparse.Namespace, device: str) -> None:
+    name = f"{args.system}-{args.content.replace(':', '-')}" if args.system in STEPS and args.content else args.system
+    out_dir = _eval_dir(args, name)
+    if (out_dir / "summary.json").exists():  # written last, so its presence means the run finished
+        print(name, (out_dir / "summary.json").read_text())
+        print(f"already scored; delete {out_dir} to score again")
+        return
     corpus = _corpus(args)
     transcripts = [(corpus / f"{u}.normalized.txt").read_text() for u in _splits(args)["train"]]
     assert_unseen(_sentences(args, args.language), transcripts)
-    name = f"{args.system}-{args.content.replace(':', '-')}" if args.system in STEPS and args.content else args.system
     converter = _converter(args, args.system, device)
     verifier, transcriber = make_scorers(device)
     trials = _trials(args)
-    out_dir = _eval_dir(args, name)
     results = evaluate(
         trials,
         converter,
@@ -260,7 +283,9 @@ def _parser() -> argparse.ArgumentParser:
         ("build-cache", cache, "extract training features"),
         ("build-pairs", pairs, "make matched pairs"),
     ):
-        add(name, handler, help_text).add_argument("--content", required=True)
+        sub = add(name, handler, help_text)
+        sub.add_argument("--content", required=True)
+        sub.add_argument("--unless-trained", nargs="+", choices=STEPS, help="skip if these are trained")
     sub = add("preview-pairs", preview, "write a few matched pairs to listen to")
     sub.add_argument("--content", required=True)
     sub.add_argument("--count", type=int, default=5)

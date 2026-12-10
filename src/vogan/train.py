@@ -60,17 +60,25 @@ def _save(payload: dict[str, Any], path: Path) -> None:
 
 
 def _check_same_experiment(saved: dict[str, Any], config: TrainConfig) -> None:
-    ignored = {"steps", "save_every"}
+    ignored = {"save_every"}
     current = asdict(config)
     changed = [k for k in current if k not in ignored and saved.get(k) != current[k]]
     if changed:
-        raise ValueError(f"This folder holds a run with different settings: {', '.join(changed)}")
+        raise ValueError(
+            f"This folder holds a run with different settings ({', '.join(changed)}). "
+            "Delete the folder to start again."
+        )
 
 
 def train(config: TrainConfig, utt_ids: list[str], cache_root: Path, out_dir: Path, device: str) -> Path:
     """Train to `config.steps` and return the final checkpoint. Resumes from latest.pt."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    final = out_dir / "final.pt"
+    if final.exists():
+        _check_same_experiment(torch.load(final, map_location="cpu", weights_only=True)["config"], config)
+        print("already trained", flush=True)
+        return final
     normalizer = MelNormalizer()
     dataset = VcDataset(
         utt_ids,
@@ -145,8 +153,8 @@ def train(config: TrainConfig, utt_ids: list[str], cache_root: Path, out_dir: Pa
                 break
 
     _save(checkpoint(), latest)
-    _save(checkpoint(), out_dir / "final.pt")
-    return out_dir / "final.pt"
+    _save(checkpoint(), final)
+    return final
 
 
 def _train_step(
