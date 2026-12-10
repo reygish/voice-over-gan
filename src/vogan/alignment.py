@@ -6,7 +6,9 @@ from pathlib import Path
 import numpy as np
 from librosa.sequence import dtw
 
-from vogan.cache import cache_path, extract_content, write_npz_atomic
+from vogan.audio import Waveform, load_audio
+from vogan.cache import cache_path, extract_content, prepare_wave, write_npz_atomic
+from vogan.features import compute_mel
 from vogan.ports import ContentExtractor, TextToSpeech
 
 
@@ -56,6 +58,18 @@ def _add_pair(path: Path, text: str, tts: TextToSpeech, content: ContentExtracto
     arrays["duration_ratio"] = np.float32(len(spoken) / len(real))
     arrays["pair_ok"] = np.bool_(False)
     write_npz_atomic(path, arrays)
+
+
+def preview_pair(
+    utt_id: str, corpus_root: Path, tts: TextToSpeech, content: ContentExtractor
+) -> tuple[Waveform, np.ndarray]:
+    """The real recording, and the TTS mel moved onto its timing so alignment can be heard."""
+    real = load_audio(Path(corpus_root) / f"{utt_id}.wav")
+    spoken = tts.synthesize((Path(corpus_root) / f"{utt_id}.normalized.txt").read_text().strip())
+    real_content = extract_content(real, content)
+    route, _ = dtw_align(extract_content(spoken, content), real_content)
+    mel = compute_mel(prepare_wave(spoken)).T
+    return prepare_wave(real), warp_to_target(mel, route, len(real_content)).T
 
 
 def build_pairs(

@@ -2,7 +2,12 @@
 
 import numpy as np
 import torch
-from transformers import AutoFeatureExtractor, WavLMForXVector, WhisperForConditionalGeneration, WhisperProcessor
+from transformers import (
+    AutoFeatureExtractor,
+    WavLMForXVector,
+    WhisperForConditionalGeneration,
+    WhisperProcessor,
+)
 
 from vogan.audio import Waveform
 

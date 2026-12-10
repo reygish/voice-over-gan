@@ -48,8 +48,12 @@ def test_whole_experiment_runs_with_stand_in_models(
 
     common = ["--data-dir", str(data), "--run-dir", str(run), "--configs", str(configs)]
     content = ["--content", "fake:0"]
+    assert cli.main([*common, "check", *content]) == 0
+    assert "all models ran" in capsys.readouterr().out
     assert cli.main([*common, "build-cache", *content]) == 0
     assert cli.main([*common, "build-pairs", *content]) == 0
+    assert cli.main([*common, "preview-pairs", *content, "--count", "1"]) == 0
+    assert sorted(p.name for p in (run / "preview").iterdir()) == ["1_real.wav", "1_tts_on_real_timing.wav"]
     for step in ("step2", "step3"):
         assert cli.main([*common, "train", "--step", step, *content, "--steps", "1"]) == 0
         assert cli.main([*common, "evaluate", "--system", step, *content, "--split", "test"]) == 0

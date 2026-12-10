@@ -5,9 +5,10 @@ import json
 from pathlib import Path
 from typing import Any
 
+import soundfile as sf
 import torch
 
-from vogan.alignment import build_pairs
+from vogan.alignment import build_pairs, preview_pair
 from vogan.cache import build_cache
 from vogan.corpus import SUBSET, ensure_corpus, pick_layer
 from vogan.evaluation import (
@@ -140,6 +141,35 @@ def pairs(args: argparse.Namespace, device: str) -> None:
     print(f"kept {report.kept} of {report.total} pairs, dropped {report.total - report.kept}")
 
 
+def preview(args: argparse.Namespace, device: str) -> None:
+    tts = make_tts("en", args.data_dir, device)
+    content, vocoder = make_content(args.content, device), make_vocoder(device)
+    out_dir = args.run_dir / "preview"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for number, utt_id in enumerate(_splits(args)["train"][: args.count], start=1):
+        real, warped_mel = preview_pair(utt_id, _corpus(args), tts, content)
+        warped = vocoder.render(warped_mel)
+        sf.write(out_dir / f"{number}_real.wav", real.samples, real.sample_rate)
+        sf.write(out_dir / f"{number}_tts_on_real_timing.wav", warped.samples, warped.sample_rate)
+    print(f"Listen to the pairs in {out_dir}")
+
+
+def check(args: argparse.Namespace, device: str) -> None:
+    """Run every real model once, so a broken install shows up before hours of work."""
+    from vogan.cache import extract_features
+
+    wave = make_tts("en", args.data_dir, device).synthesize("This is a quick check.")
+    print(f"English voice: {wave.duration:.1f} s")
+    print(f"Indonesian voice: {make_tts('id', args.data_dir, device).synthesize('Ini hanya percobaan.').duration:.1f} s")
+    content = make_content(args.content, device)
+    features = extract_features(wave, content)
+    print(f"content {features.content.shape}, speaker {make_speaker(device).embed(wave).shape}")
+    print(f"vocoder: {make_vocoder(device).render(features.mel).duration:.1f} s")
+    verifier, transcriber = make_scorers(device)
+    print(f"verifier {verifier.embed(wave).shape}, heard: {transcriber.transcribe(wave, 'en')!r}")
+    print("all models ran")
+
+
 def run_training(args: argparse.Namespace, device: str) -> None:
     from dataclasses import replace
 
@@ -231,6 +261,10 @@ def _parser() -> argparse.ArgumentParser:
         ("build-pairs", pairs, "make matched pairs"),
     ):
         add(name, handler, help_text).add_argument("--content", required=True)
+    sub = add("preview-pairs", preview, "write a few matched pairs to listen to")
+    sub.add_argument("--content", required=True)
+    sub.add_argument("--count", type=int, default=5)
+    add("check", check, "run every model once").add_argument("--content", default="xlsr:12")
     sub = add("train", run_training, "train step 2, 3 or 4")
     sub.add_argument("--step", choices=STEPS, required=True)
     sub.add_argument("--content", required=True)
