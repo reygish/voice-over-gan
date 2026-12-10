@@ -38,3 +38,13 @@ class Converter(Protocol):
     def convert(self, source: Waveform, reference: Waveform) -> Waveform:
         """Say what `source` says in the voice of `reference`."""
         ...
+
+
+class SpeakerVerifier(Protocol):
+    def embed(self, wave: Waveform) -> np.ndarray:
+        """Independent judge of whose voice it is. Never used in training."""
+        ...
+
+
+class Transcriber(Protocol):
+    def transcribe(self, wave: Waveform, language: str) -> str: ...
