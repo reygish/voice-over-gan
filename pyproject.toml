@@ -22,16 +22,10 @@ dependencies = [
 
 [project.optional-dependencies]
 demo = ["gradio"]
-dev = ["pytest", "ruff"]
+dev = ["ruff"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["tests"]
-markers = ["slow: needs real pretrained models (run in Colab)"]
-addopts = "-m 'not slow'"
 
 [tool.ruff]
 line-length = 110

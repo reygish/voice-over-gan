@@ -1,5 +1,7 @@
 # Voice-over GAN Implementation Plan
 
+> The tests this plan describes were used during the build, then removed to keep the project simple.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Type a sentence, have one fixed TTS voice speak it, convert it with a GAN-trained model into the voice from a short sample, and measure the four-step experiment.
