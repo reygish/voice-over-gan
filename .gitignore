@@ -1,0 +1,24 @@
+# Voice recordings (personal data) and generated audio
+*.wav
+*.mp3
+*.m4a
+*.flac
+
+# Data, feature caches and checkpoints
+data/
+datasets/
+cache/
+checkpoints/
+*.pt
+*.ckpt
+*.npz
+*.tar
+*.tar.gz
+
+# Secrets and local files
+.env
+.env.*
+.claude/
+.DS_Store
+__pycache__/
+.ipynb_checkpoints/
