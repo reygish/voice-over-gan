@@ -32,3 +32,9 @@ class Vocoder(Protocol):
     def render(self, mel: np.ndarray) -> Waveform:
         """Turn a log-mel [80, T] into audio."""
         ...
+
+
+class Converter(Protocol):
+    def convert(self, source: Waveform, reference: Waveform) -> Waveform:
+        """Say what `source` says in the voice of `reference`."""
+        ...
