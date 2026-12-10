@@ -26,6 +26,12 @@ def prepare_wave(wave: Waveform) -> Waveform:
     return trimmed
 
 
+def extract_content(wave: Waveform, content: ContentExtractor) -> np.ndarray:
+    """Content features only, on the same frame grid as `extract_features`."""
+    prepared = prepare_wave(wave)
+    return content.extract(prepared, compute_mel(prepared).shape[1])
+
+
 def extract_features(wave: Waveform, content: ContentExtractor) -> FrameFeatures:
     prepared = prepare_wave(wave)
     mel = compute_mel(prepared)

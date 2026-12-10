@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 import soundfile as sf
 
-from fakes import tone
+from fakes import FakeContent, FakeSpeaker, tone
+from vogan.cache import build_cache, cache_path
 
 
 @dataclass
@@ -32,3 +33,20 @@ def make_corpus(root: Path, clips: dict[str, float], speakers: tuple[str, ...]) 
 @pytest.fixture
 def corpus(tmp_path: Path) -> Corpus:
     return make_corpus(tmp_path / "corpus", {"u0": 1.0, "u1": 1.0}, ("s0", "s1"))
+
+
+@dataclass
+class BuiltCache:
+    corpus: Corpus
+    root: Path
+
+    @property
+    def first_path(self) -> Path:
+        return cache_path(self.root, "fake:0", self.corpus.utt_ids[0])
+
+
+@pytest.fixture
+def cache(tmp_path: Path, corpus: Corpus) -> BuiltCache:
+    root = tmp_path / "cache"
+    build_cache(corpus.utt_ids, corpus.root, root, FakeContent(), FakeSpeaker())
+    return BuiltCache(corpus, root)
