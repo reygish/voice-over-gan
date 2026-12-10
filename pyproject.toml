@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vogan"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "torch",
+    "torchaudio",
+    "numpy",
+    "librosa",
+    "soundfile",
+    "scipy",
+    "transformers",
+    "huggingface_hub",
+    "speechbrain",
+    "kokoro-onnx",
+    "jiwer",
+]
+
+[project.optional-dependencies]
+demo = ["gradio"]
+dev = ["pytest", "ruff"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+markers = ["slow: needs real pretrained models (run in Colab)"]
+addopts = "-m 'not slow'"
+
+[tool.ruff]
+line-length = 110
+extend-exclude = ["src/vogan/vendor", "reference"]
