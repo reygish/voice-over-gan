@@ -72,7 +72,7 @@ tests/
 
 - [ ] **Step 1:** Create branch `feat/pipeline`.
 - [ ] **Step 2:** With the user's OK, download from the team's Drive folder `vc_project` (folder id `1pUETRE3IntwsbZUi-sTLxYBDNgt5_zaS`) using exact-bytes download, not the text reader (it loses indentation): `models.py`, `vocoder.py`, `train_vc.py`, `data.py`, `infer.py`, `metrics.py`, `evaluate_and_render.py`, `splits.json`, `mel_stats.pt`. Keep the downloads in the scratchpad; copy `models.py` and `vocoder.py` to `src/vogan/vendor/`, the five scripts to `reference/team/`.
-- [ ] **Step 3:** Write `pyproject.toml`: package `vogan` under `src/`, `requires-python = ">=3.10"`, dependencies `torch numpy librosa soundfile scipy transformers huggingface_hub speechbrain kokoro-onnx jiwer`; extras `demo = ["gradio"]`, `dev = ["pytest", "ruff"]`; pytest marker `slow`, default `-m "not slow"`.
+- [ ] **Step 3:** Write `pyproject.toml`: package `vogan` under `src/`, `requires-python = ">=3.10"`, dependencies `torch torchaudio numpy librosa soundfile scipy transformers huggingface_hub speechbrain kokoro-onnx jiwer`; extras `demo = ["gradio"]`, `dev = ["pytest", "ruff"]`; pytest marker `slow`, default `-m "not slow"`.
 - [ ] **Step 4:** Install: `conda run -n speech_recognition pip install -e ".[dev,demo]"`. Expected: ends with `Successfully installed ... vogan`.
 - [ ] **Step 5: Write the failing test**
 
@@ -199,7 +199,7 @@ def test_normalizer_round_trip():
   - `cache_dir(root: Path, spec: str) -> Path` (`root / spec.replace(":", "-")`); `cache_path(root, spec, utt_id) -> Path`
   - `write_npz_atomic(path: Path, arrays: dict[str, np.ndarray]) -> None`
   - `build_cache(utt_ids: list[str], corpus_root: Path, root: Path, content, speaker) -> int` (returns number newly written; npz keys `content` float16, `f0` float32, `mel` float32, `speaker` float32; skips existing files)
-- `tests/fakes.py`: `FakeContent(dim=8)`, `FakeSpeaker(dim=4)`, `FakeTts`, `FakeVocoder`, all deterministic from the input.
+- `tests/fakes.py`: `FakeContent(dim=8)`, `FakeSpeaker(dim=4)`, `FakeTts`, `FakeVocoder`, all deterministic from the input; `FakeContent.spec` defaults to `"fake:0"`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -239,7 +239,7 @@ and in `test_adapters_slow.py`, marked `slow`: each real extractor returns `[n_f
   - `dtw_align(source: np.ndarray, target: np.ndarray) -> tuple[np.ndarray, float]`: frame index path `[L, 2]` (source, target), ascending, and mean cosine cost
   - `warp_to_target(source: np.ndarray, path: np.ndarray, target_len: int) -> np.ndarray` `[target_len, C]`, averaging source frames matched to each target frame
   - `build_pairs(utt_ids, corpus_root, root, tts: TextToSpeech, content, max_ratio: float = 1.5, drop_quantile: float = 0.95) -> PairReport(total: int, kept: int)`: adds `tts_content` (float16, already warped), `align_cost`, `pair_ok` to each npz; transcript is `<utt>.normalized.txt`; resumable
-  - `select_trainable(...)` is not needed: `VcDataset(utt_ids, root, spec, normalizer, segment_frames: int = 172, pair_fraction: float, seed: int)`; items hold `content`, `f0`, `mel_raw`, `mel_norm`, `speaker`, `used_pair: bool`
+  - `VcDataset(utt_ids, root, spec, normalizer, segment_frames: int = 172, pair_fraction: float, seed: int)`; items hold `content`, `f0`, `mel_raw`, `mel_norm`, `speaker`, `used_pair: bool`
 
 Rules for `VcDataset`: `speaker` comes from a different utterance of the same speaker (the only utterance if there is no other). `content` is `tts_content` when `pair_ok` and the item's draw is below `pair_fraction`, else the real `content`. `f0` and `mel` are always from the real recording. The crop and the speaker draw use a generator separate from the pair draw, so runs with different `pair_fraction` see the same crops. Short items are edge-padded.
 
@@ -449,7 +449,7 @@ def test_listening_set_hides_the_run(tmp_path, two_runs):
   - `ensure_corpus(data_dir: Path) -> Path`: returns the `train-clean-100` folder. Gets `libritts_train-clean-100.tar.gz` from the Hugging Face dataset `DiggerBicker/voice-clone` (strip 1); if any utterance in `configs/splits.json` lacks `.normalized.txt`, gets the official `https://www.openslr.org/resources/60/train-clean-100.tar.gz` instead. A `.done` marker is written only after extraction succeeds
   - `missing_files(root: Path, utt_ids: list[str]) -> list[str]`
   - `pick_layer(layers: list[int], utt_ids, corpus_root, tts, device) -> int`: for 50 validation-speaker utterances, score = mean DTW cost of TTS against a *different* sentence divided by cost against the same sentence; highest wins
-  - `vogan.cli.main(argv: list[str] | None = None) -> int` with subcommands `prepare-data`, `pick-layer`, `build-cache --content`, `build-pairs --content`, `train --step --content`, `evaluate --system {step1,step2,step3,step4,knnvc,tts} --split {val,test} --language {en,id}`, `compare --a --b`, `listening-set`, `ratings`, `demo`; common options `--data-dir`, `--run-dir`, `--legacy-dir`
+  - `vogan.cli.main(argv: list[str] | None = None) -> int` with subcommands `prepare-data`, `pick-layer`, `build-cache --content`, `build-pairs --content`, `train --step --content`, `evaluate --system {step1,step2,step3,step4,knnvc,tts} --split {val,test} --language {en,id}`, `compare --a --b`, `listening-set`, `ratings`, `demo`; common options `--data-dir`, `--run-dir`, `--legacy-dir` given before the subcommand; `demo` takes `--indonesian` (adds the Indonesian choice after step 5) and `--share`
   - `build_app(service: VoiceOverService, languages: list[str]) -> gradio.Blocks`; shows `InputError` text to the user; states "Only upload your own voice, or one you have permission to use."; `demo` launches with `share=False` unless `--share`
 
 - [ ] **Step 1: Write the failing tests**
@@ -495,7 +495,10 @@ def test_notebook_only_calls_real_commands():
     code = "".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
     used = set(re.findall(r"python -m vogan\.cli (?:--\S+ \S+ )*([a-z-]+)", code))
     assert {"prepare-data", "build-cache", "train", "evaluate", "compare", "demo"} <= used
-    assert all(main_has_command(c) for c in used)
+    for c in used:
+        with pytest.raises(SystemExit) as exit_info:
+            main([c, "--help"])
+        assert exit_info.value.code == 0
     assert "ghp_" not in code and "github_pat_" not in code
 ```
 

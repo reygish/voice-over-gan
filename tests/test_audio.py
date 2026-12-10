@@ -15,6 +15,7 @@ def test_load_downmixes_stereo(tmp_path: Path) -> None:
     assert wave.resample(16000).samples.shape[0] == 16000
 
 
+@pytest.mark.filterwarnings("ignore")  # librosa warns while falling back to audioread
 def test_load_broken_file_raises_readable_error(tmp_path: Path) -> None:
     (tmp_path / "x.m4a").write_bytes(b"not audio")
     with pytest.raises(AudioError, match="could not be read"):

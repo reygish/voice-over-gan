@@ -2,6 +2,9 @@
 
 import numpy as np
 
+from vogan.audio import Waveform
+from vogan.features import compute_mel
+
 
 def tone(seconds: float, sample_rate: int = 22050, hz: float = 200.0) -> np.ndarray:
     t = np.arange(int(seconds * sample_rate)) / sample_rate
