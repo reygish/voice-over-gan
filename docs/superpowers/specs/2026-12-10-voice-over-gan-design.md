@@ -1,8 +1,8 @@
 # Voice-over with GAN voice conversion: design
 
-Date: 2026-12-10. Status: awaiting approval.
+Date: 2026-12-10. Status: approved 2026-12-10.
 
-Items marked **(proposed)** were chosen while writing this up and have not been agreed yet.
+Items marked **(proposed)** were chosen while writing this up and approved with the rest of the document.
 
 ## 1. Intent
 
