@@ -2,6 +2,7 @@
 
 import json
 import os
+import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -112,6 +113,7 @@ def train(config: TrainConfig, utt_ids: list[str], cache_root: Path, out_dir: Pa
     }
 
     step = 0
+    seconds = 0.0
     latest = out_dir / "latest.pt"
     if latest.exists():
         saved = torch.load(latest, map_location=device, weights_only=True)
@@ -119,11 +121,13 @@ def train(config: TrainConfig, utt_ids: list[str], cache_root: Path, out_dir: Pa
         for name, part in parts.items():
             part.load_state_dict(saved[name])
         step = saved["step"]
+        seconds = float(saved.get("seconds", 0.0))
         print(f"resuming at step {step}", flush=True)
+    started = time.monotonic() - seconds
 
     def checkpoint() -> dict[str, Any]:
         states = {name: part.state_dict() for name, part in parts.items()}
-        return {**states, "step": step, "config": asdict(config)}
+        return {**states, "step": step, "seconds": time.monotonic() - started, "config": asdict(config)}
 
     per_epoch = max(len(dataset) // config.batch_size, 1)
     totals: dict[str, float] = {}
@@ -142,7 +146,8 @@ def train(config: TrainConfig, utt_ids: list[str], cache_root: Path, out_dir: Pa
                 totals[name] = totals.get(name, 0.0) + value
             if step % LOG_EVERY == 0 or step == config.steps:
                 count = step % LOG_EVERY or LOG_EVERY
-                row = {"step": step, **{k: round(v / count, 4) for k, v in totals.items()}}
+                row = {"step": step, "seconds": round(time.monotonic() - started, 1)}
+                row |= {k: round(v / count, 4) for k, v in totals.items()}
                 print(row, flush=True)
                 with open(out_dir / "history.jsonl", "a") as log:
                     log.write(json.dumps(row) + "\n")

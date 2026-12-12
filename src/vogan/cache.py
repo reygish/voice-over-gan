@@ -9,6 +9,7 @@ import numpy as np
 from vogan.audio import Waveform, load_audio, trim_silence
 from vogan.features import SAMPLE_RATE, compute_mel, extract_pitch
 from vogan.ports import ContentExtractor, SpeakerEncoder
+from vogan.pitch_store import saved_pitch
 
 
 @dataclass(frozen=True)
@@ -32,11 +33,13 @@ def extract_content(wave: Waveform, content: ContentExtractor) -> np.ndarray:
     return content.extract(prepared, compute_mel(prepared).shape[1])
 
 
-def extract_features(wave: Waveform, content: ContentExtractor) -> FrameFeatures:
+def extract_features(wave: Waveform, content: ContentExtractor, f0: np.ndarray | None = None) -> FrameFeatures:
     prepared = prepare_wave(wave)
     mel = compute_mel(prepared)
     n_frames = mel.shape[1]
-    return FrameFeatures(content.extract(prepared, n_frames), extract_pitch(prepared, n_frames), mel)
+    if f0 is None or len(f0) != n_frames:
+        f0 = extract_pitch(prepared, n_frames)
+    return FrameFeatures(content.extract(prepared, n_frames), f0, mel)
 
 
 def cache_dir(root: Path, spec: str) -> Path:
@@ -65,6 +68,7 @@ def build_cache(
     root: Path,
     content: ContentExtractor,
     speaker: SpeakerEncoder,
+    pitch_dir: Path | None = None,
 ) -> int:
     """Extract features for every utterance not cached yet. Returns how many were written."""
     written = 0
@@ -73,7 +77,8 @@ def build_cache(
         if target.exists():
             continue
         wave = load_audio(Path(corpus_root) / f"{utt_id}.wav")
-        features = extract_features(wave, content)
+        n_frames = compute_mel(prepare_wave(wave)).shape[1] if pitch_dir else 0
+        features = extract_features(wave, content, saved_pitch(pitch_dir, utt_id, n_frames))
         write_npz_atomic(
             target,
             {

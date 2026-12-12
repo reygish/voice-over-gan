@@ -21,6 +21,7 @@ from vogan.evaluation import (
     paired_difference,
     summarize,
 )
+from vogan.pitch_store import build_pitch_store
 from vogan.listening import export_listening_set, summarize_ratings
 from vogan.train import preset, train
 
@@ -139,9 +140,19 @@ def cache(args: argparse.Namespace, device: str) -> None:
     if _already_trained(args):
         return
     written = build_cache(
-        _splits(args)["train"], _corpus(args), args.data_dir / "cache", make_content(args.content, device), make_speaker(device)
+        _splits(args)["train"],
+        _corpus(args),
+        args.data_dir / "cache",
+        make_content(args.content, device),
+        make_speaker(device),
+        pitch_dir=args.run_dir / "pitch",
     )
     print(f"cached {written} new utterances")
+
+
+def pitch(args: argparse.Namespace, device: str) -> None:
+    written = build_pitch_store(_splits(args)["train"], _corpus(args), args.run_dir / "pitch", args.workers)
+    print(f"pitch saved for {written} new speakers in {args.run_dir / 'pitch'}")
 
 
 def pairs(args: argparse.Namespace, device: str) -> None:
@@ -286,6 +297,8 @@ def _parser() -> argparse.ArgumentParser:
         sub = add(name, handler, help_text)
         sub.add_argument("--content", required=True)
         sub.add_argument("--unless-trained", nargs="+", choices=STEPS, help="skip if these are trained")
+    sub = add("build-pitch", pitch, "compute pitch once and keep it on Drive")
+    sub.add_argument("--workers", type=int, help="processes (default: every CPU)")
     sub = add("preview-pairs", preview, "write a few matched pairs to listen to")
     sub.add_argument("--content", required=True)
     sub.add_argument("--count", type=int, default=5)
