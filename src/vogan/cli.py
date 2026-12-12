@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import random
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +29,7 @@ from vogan.train import preset, train
 
 STEPS = ("step2", "step3", "step4")
 SYSTEMS = ("step1", *STEPS, "knnvc", "tts")
+TRAIN_CLIPS_PER_SPEAKER = 15
 
 
 # Heavy models are imported only when a command needs them.
@@ -61,7 +64,15 @@ def make_scorers(device: str) -> tuple[Any, Any]:
 
 
 def _splits(args: argparse.Namespace) -> dict[str, list[str]]:
-    return json.loads((args.configs / "splits.json").read_text())
+    splits = json.loads((args.configs / "splits.json").read_text())
+    by_speaker: dict[str, list[str]] = defaultdict(list)
+    for utt_id in splits["train"]:
+        by_speaker[utt_id.split("/")[0]].append(utt_id)
+    keep = set()
+    for speaker, ids in by_speaker.items():
+        keep.update(random.Random(speaker).sample(ids, min(len(ids), TRAIN_CLIPS_PER_SPEAKER)))
+    splits["train"] = [utt_id for utt_id in splits["train"] if utt_id in keep]
+    return splits
 
 
 def _corpus(args: argparse.Namespace) -> Path:
