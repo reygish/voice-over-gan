@@ -3,7 +3,7 @@
 import json
 import os
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any, Literal
 
@@ -47,11 +47,17 @@ class TrainConfig:
     hidden_dim: int = 192
     disc_ch: int = 64
     save_every: int = 1000
+    adv_weight: float = WEIGHTS["adv"]
 
 
-def preset(step: Literal["step2", "step3", "step4"], content: str) -> TrainConfig:
-    pair_fraction, use_gan = {"step2": (0.0, True), "step3": (0.5, True), "step4": (0.5, False)}[step]
-    return TrainConfig(content=content, pair_fraction=pair_fraction, use_gan=use_gan)
+def preset(step: Literal["step2", "step3", "step3b", "step4"], content: str) -> TrainConfig:
+    pair_fraction, use_gan, adv_weight = {
+        "step2": (0.0, True, WEIGHTS["adv"]),
+        "step3": (0.5, True, WEIGHTS["adv"]),
+        "step3b": (0.5, True, 1.0),
+        "step4": (0.5, False, WEIGHTS["adv"]),
+    }[step]
+    return TrainConfig(content=content, pair_fraction=pair_fraction, use_gan=use_gan, adv_weight=adv_weight)
 
 
 def _save(payload: dict[str, Any], path: Path) -> None:
@@ -62,8 +68,9 @@ def _save(payload: dict[str, Any], path: Path) -> None:
 
 def _check_same_experiment(saved: dict[str, Any], config: TrainConfig) -> None:
     ignored = {"save_every"}
+    defaults = {f.name: f.default for f in fields(TrainConfig)}
     current = asdict(config)
-    changed = [k for k in current if k not in ignored and saved.get(k) != current[k]]
+    changed = [k for k in current if k not in ignored and saved.get(k, defaults[k]) != current[k]]
     if changed:
         raise ValueError(
             f"This folder holds a run with different settings ({', '.join(changed)}). "
@@ -206,7 +213,8 @@ def _train_step(
         fake_logits, fake_features = discriminator(predicted)
         losses["adv"] = ralsgan_g_loss(real_logits, fake_logits)
         losses["fm"] = feature_matching_loss(real_features, fake_features)
-    total = sum(WEIGHTS[name] * loss for name, loss in losses.items())
+    weights = WEIGHTS | {"adv": config.adv_weight}
+    total = sum(weights[name] * loss for name, loss in losses.items())
     total.backward()
     clip_grad_norm_(generator.parameters(), GRADIENT_CLIP)
     parts["opt_g"].step()

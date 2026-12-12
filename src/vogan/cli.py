@@ -27,7 +27,7 @@ from vogan.pitch_store import build_pitch_store
 from vogan.listening import export_listening_set, summarize_ratings
 from vogan.train import preset, train
 
-STEPS = ("step2", "step3", "step4")
+STEPS = ("step2", "step3", "step3b", "step4")
 SYSTEMS = ("step1", *STEPS, "knnvc", "tts")
 TRAIN_CLIPS_PER_SPEAKER = 15
 
@@ -70,7 +70,8 @@ def _splits(args: argparse.Namespace) -> dict[str, list[str]]:
         by_speaker[utt_id.split("/")[0]].append(utt_id)
     keep = set()
     for speaker, ids in by_speaker.items():
-        keep.update(random.Random(speaker).sample(ids, min(len(ids), TRAIN_CLIPS_PER_SPEAKER)))
+        limit = args.clips_per_speaker or len(ids)
+        keep.update(random.Random(speaker).sample(ids, min(len(ids), limit)))
     splits["train"] = [utt_id for utt_id in splits["train"] if utt_id in keep]
     return splits
 
@@ -287,6 +288,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--run-dir", type=Path, default=Path("/content/drive/MyDrive/vogan_run"))
     parser.add_argument("--legacy-dir", type=Path, default=Path("/content/drive/MyDrive/vc_fix_run"))
     parser.add_argument("--configs", type=Path, default=Path("configs"))
+    parser.add_argument(
+        "--clips-per-speaker",
+        type=int,
+        default=TRAIN_CLIPS_PER_SPEAKER,
+        help="training clips kept per speaker (0 keeps all)",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     def add(name: str, handler: Any, help_text: str) -> argparse.ArgumentParser:
@@ -314,7 +321,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--content", required=True)
     sub.add_argument("--count", type=int, default=5)
     add("check", check, "run every model once").add_argument("--content", default="xlsr:12")
-    sub = add("train", run_training, "train step 2, 3 or 4")
+    sub = add("train", run_training, "train step 2, 3, 3b or 4")
     sub.add_argument("--step", choices=STEPS, required=True)
     sub.add_argument("--content", required=True)
     sub.add_argument("--steps", type=int, help="override the 30,000 steps (for a quick trial run)")
@@ -331,7 +338,7 @@ def _parser() -> argparse.ArgumentParser:
     add_split(sub)
     add("ratings", ratings, "average filled-in listening sheets").add_argument("sheets", type=Path, nargs="+")
     sub = add("demo", demo, "launch the demo page")
-    sub.add_argument("--step", choices=("step2", "step3", "step4"), default="step3")
+    sub.add_argument("--step", choices=STEPS, default="step3")
     sub.add_argument("--content", required=True)
     sub.add_argument("--indonesian", action="store_true")
     sub.add_argument("--share", action="store_true")
